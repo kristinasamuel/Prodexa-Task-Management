@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Chatbot API</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #10b981;
+        }
+        .input-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #333;
+        }
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        textarea {
+            height: 100px;
+            resize: vertical;
+        }
+        button {
+            background: linear-gradient(135deg, #10b981, #14b8a6);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        button:hover {
+            opacity: 0.9;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 5px;
+            border-left: 4px solid #10b981;
+        }
+        .error {
+            border-left-color: #ef4444;
+            background: #fef2f2;
+        }
+        .task-list {
+            list-style: none;
+            padding: 0;
+        }
+        .task-list li {
+            padding: 10px;
+            margin: 5px 0;
+            background: #f0fdf4;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+        }
+        .task-list li.completed {
+            background: #f3f4f6;
+            text-decoration: line-through;
+        }
+        .task-checkbox {
+            margin-right: 10px;
+        }
+        .instructions {
+            background: #fffbeb;
+            border-left: 4px solid #f59e0b;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        .instructions ol {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        .instructions li {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 Test Chatbot API</h1>
+        
+        <div class="instructions">
+            <strong>How to get your Clerk Token:</strong>
+            <ol>
+                <li>Open your app at <a href="http://localhost:3000" target="_blank">http://localhost:3000</a></li>
+                <li>Sign in to your account</li>
+                <li>Press F12 to open DevTools</li>
+                <li>Go to the <strong>Network</strong> tab</li>
+                <li>Refresh the page</li>
+                <li>Find any request to <code>/api/tasks</code> or <code>/api/chat</code></li>
+                <li>Click on it and go to <strong>Headers</strong> tab</li>
+                <li>Find the <strong>Authorization</strong> header</li>
+                <li>Copy the token (the long string after "Bearer ")</li>
+                <li>Paste it in the token field below</li>
+            </ol>
+        </div>
+
+        <div class="input-group">
+            <label for="token">Clerk Token:</label>
+            <input type="text" id="token" placeholder="Paste your Clerk token here...">
+        </div>
+
+        <div class="input-group">
+            <label for="message">Chat Message:</label>
+            <textarea id="message" placeholder="e.g., add a task to buy groceries">add a task to test the chatbot</textarea>
+        </div>
+
+        <button id="sendBtn" onclick="testChatbot()">Send to Chatbot</button>
+        <button id="getTasksBtn" onclick="getTasks()" style="margin-left: 10px; background: linear-gradient(135deg, #3b82f6, #2563eb);">Get All Tasks</button>
+
+        <div id="result" class="result" style="display: none;"></div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://127.0.0.1:8000';
+
+        async function testChatbot() {
+            const token = document.getElementById('token').value.trim();
+            const message = document.getElementById('message').value.trim();
+            const resultDiv = document.getElementById('result');
+            const sendBtn = document.getElementById('sendBtn');
+
+            if (!token) {
+                showResult('❌ Please enter your Clerk token', true);
+                return;
+            }
+
+            if (!message) {
+                showResult('❌ Please enter a message', true);
+                return;
+            }
+
+            sendBtn.disabled = true;
+            sendBtn.textContent = 'Sending...';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/chat`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        message: message,
+                        conversation_id: null
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showResult(`
+                        <h3>✅ Success!</h3>
+                        <p><strong>Status:</strong> ${response.status}</p>
+                        <p><strong>AI Response:</strong></p>
+                        <p>${data.response || data.message || 'No response message'}</p>
+                        ${data.conversation_id ? `<p><strong>Conversation ID:</strong> ${data.conversation_id}</p>` : ''}
+                    `);
+                } else {
+                    showResult(`
+                        <h3>❌ Error</h3>
+                        <p><strong>Status:</strong> ${response.status}</p>
+                        <p><strong>Error:</strong> ${data.detail || data.message || 'Unknown error'}</p>
+                    `, true);
+                }
+            } catch (error) {
+                showResult(`
+                    <h3>❌ Request Failed</h3>
+                    <p><strong>Error:</strong> ${error.message}</p>
+                    <p>Make sure the backend server is running on http://127.0.0.1:8000</p>
+                `, true);
+            } finally {
+                sendBtn.disabled = false;
+                sendBtn.textContent = 'Send to Chatbot';
+            }
+        }
+
+        async function getTasks() {
+            const token = document.getElementById('token').value.trim();
+            const resultDiv = document.getElementById('result');
+            const getTasksBtn = document.getElementById('getTasksBtn');
+
+            if (!token) {
+                showResult('❌ Please enter your Clerk token', true);
+                return;
+            }
+
+            getTasksBtn.disabled = true;
+            getTasksBtn.textContent = 'Loading...';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/tasks`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
+                const tasks = await response.json();
+
+                if (response.ok) {
+                    if (tasks.length === 0) {
+                        showResult('<h3>📋 No Tasks Found</h3><p>You don\'t have any tasks yet.</p>');
+                    } else {
+                        let tasksHtml = '<ul class="task-list">';
+                        tasks.forEach(task => {
+                            tasksHtml += `
+                                <li class="${task.completed ? 'completed' : ''}">
+                                    <input type="checkbox" class="task-checkbox" ${task.completed ? 'checked' : ''} disabled>
+                                    <strong>${task.title}</strong>
+                                    ${task.description ? `<br><small>${task.description}</small>` : ''}
+                                </li>
+                            `;
+                        });
+                        tasksHtml += '</ul>';
+
+                        showResult(`
+                            <h3>📋 Your Tasks (${tasks.length})</h3>
+                            ${tasksHtml}
+                        `);
+                    }
+                } else {
+                    showResult(`
+                        <h3>❌ Error Fetching Tasks</h3>
+                        <p><strong>Status:</strong> ${response.status}</p>
+                        <p><strong>Error:</strong> ${tasks.detail || tasks.message || 'Unknown error'}</p>
+                    `, true);
+                }
+            } catch (error) {
+                showResult(`
+                    <h3>❌ Request Failed</h3>
+                    <p><strong>Error:</strong> ${error.message}</p>
+                    <p>Make sure the backend server is running on http://127.0.0.1:8000</p>
+                `, true);
+            } finally {
+                getTasksBtn.disabled = false;
+                getTasksBtn.textContent = 'Get All Tasks';
+            }
+        }
+
+        function showResult(html, isError = false) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = html;
+            resultDiv.className = `result ${isError ? 'error' : ''}`;
+            resultDiv.style.display = 'block';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Tasks - Prodexa</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f0fdf4;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #10b981;
+            margin-bottom: 10px;
+        }
+        .status {
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        .status.success {
+            background: #f0fdf4;
+            border-left: 4px solid #10b981;
+        }
+        .status.error {
+            background: #fef2f2;
+            border-left: 4px solid #ef4444;
+        }
+        .status.info {
+            background: #eff6ff;
+            border-left: 4px solid #3b82f6;
+        }
+        button {
+            background: linear-gradient(135deg, #10b981, #14b8a6);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            margin: 5px;
+        }
+        button:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .task-list {
+            list-style: none;
+            padding: 0;
+            margin: 20px 0;
+        }
+        .task-list li {
+            padding: 15px;
+            margin: 10px 0;
+            background: #f9fafb;
+            border-radius: 8px;
+            border-left: 4px solid #10b981;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .task-list li.completed {
+            background: #f3f4f6;
+            border-left-color: #9ca3af;
+            text-decoration: line-through;
+            opacity: 0.7;
+        }
+        .task-info {
+            flex: 1;
+        }
+        .task-title {
+            font-weight: bold;
+            font-size: 16px;
+            color: #1f2937;
+        }
+        .task-desc {
+            font-size: 14px;
+            color: #6b7280;
+            margin-top: 5px;
+        }
+        .task-meta {
+            font-size: 12px;
+            color: #9ca3af;
+            margin-top: 5px;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+        .spinner {
+            border: 4px solid #f3f4f6;
+            border-top: 4px solid #10b981;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .code-block {
+            background: #1f2937;
+            color: #10b981;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+        .input-group {
+            margin: 20px 0;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #10b981;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Test Tasks API</h1>
+        <p>Direct test of the backend API without going through the frontend</p>
+
+        <div id="status" class="status info">
+            <strong>Backend Status:</strong> Checking...
+        </div>
+
+        <div class="input-group">
+            <label for="token"><strong>Step 1:</strong> Enter your Clerk token (get it from browser console):</label>
+            <input type="text" id="token" placeholder="Paste your Clerk token here...">
+            <p style="font-size: 12px; color: #6b7280; margin-top: 5px;">
+                💡 How to get token: Open <a href="http://localhost:3000" target="_blank">http://localhost:3000</a> → Sign in → F12 → Console → Paste: 
+                <code>await window.Clerk?.session?.getToken()</code>
+            </p>
+        </div>
+
+        <div>
+            <button onclick="checkBackend()">Check Backend</button>
+            <button onclick="getTasks()">Get Tasks</button>
+            <button onclick="addTask()">Add Test Task</button>
+            <button onclick="addTaskViaChat()">Add Task via Chatbot</button>
+        </div>
+
+        <div id="loading" class="loading" style="display: none;">
+            <div class="spinner"></div>
+            <p>Loading...</p>
+        </div>
+
+        <div id="result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:8000';
+
+        function showLoading(show) {
+            document.getElementById('loading').style.display = show ? 'block' : 'none';
+        }
+
+        function showStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = `status ${type}`;
+            statusDiv.innerHTML = message;
+        }
+
+        function showResult(html) {
+            document.getElementById('result').innerHTML = html;
+        }
+
+        async function checkBackend() {
+            showLoading(true);
+            try {
+                const response = await fetch(`${API_BASE}/`);
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showStatus('✅ Backend is running! Status: ' + response.status, 'success');
+                    showResult(`<div class="code-block">${JSON.stringify(data, null, 2)}</div>`);
+                } else {
+                    showStatus('❌ Backend returned error: ' + response.status, 'error');
+                }
+            } catch (error) {
+                showStatus('❌ Cannot connect to backend: ' + error.message, 'error');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        async function getTasks() {
+            const token = document.getElementById('token').value.trim();
+            
+            if (!token) {
+                showStatus('❌ Please enter your Clerk token', 'error');
+                return;
+            }
+
+            showLoading(true);
+            try {
+                const response = await fetch(`${API_BASE}/api/tasks`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
+                if (response.status === 401) {
+                    showStatus('❌ Authentication failed (401). Check your token.', 'error');
+                    showResult('<p>Make sure you copied the entire token from the browser console.</p>');
+                    return;
+                }
+
+                if (response.status === 404) {
+                    showStatus('❌ User not found (404). The user might not exist in the database.', 'error');
+                    return;
+                }
+
+                const tasks = await response.json();
+                
+                if (response.ok) {
+                    showStatus(`✅ Success! Found ${tasks.length} task(s)`, 'success');
+                    
+                    if (tasks.length === 0) {
+                        showResult('<p>No tasks found. Click "Add Test Task" to create one.</p>');
+                    } else {
+                        let html = '<ul class="task-list">';
+                        tasks.forEach((task, i) => {
+                            html += `
+                                <li class="${task.completed ? 'completed' : ''}">
+                                    <div class="task-info">
+                                        <div class="task-title">${i + 1}. ${task.title}</div>
+                                        ${task.description ? `<div class="task-desc">${task.description}</div>` : ''}
+                                        <div class="task-meta">
+                                            Priority: ${task.priority || 'N/A'} | 
+                                            Created: ${new Date(task.created_at).toLocaleString()}
+                                        </div>
+                                    </div>
+                                    <span>${task.completed ? '✅' : '⏳'}</span>
+                                </li>
+                            `;
+                        });
+                        html += '</ul>';
+                        showResult(html);
+                    }
+                } else {
+                    showStatus('❌ Error: ' + response.status, 'error');
+                    showResult(`<div class="code-block">${JSON.stringify(tasks, null, 2)}</div>`);
+                }
+            } catch (error) {
+                showStatus('❌ Request failed: ' + error.message, 'error');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        async function addTask() {
+            const token = document.getElementById('token').value.trim();
+            
+            if (!token) {
+                showStatus('❌ Please enter your Clerk token', 'error');
+                return;
+            }
+
+            showLoading(true);
+            try {
+                const taskData = {
+                    title: 'Test task from HTML page ' + new Date().toLocaleTimeString(),
+                    description: 'This task was created directly from the test HTML page',
+                    priority: 'medium'
+                };
+
+                const response = await fetch(`${API_BASE}/api/tasks`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(taskData)
+                });
+
+                const result = await response.json();
+
+                if (response.status === 201) {
+                    showStatus('✅ Task created successfully!', 'success');
+                    showResult(`
+                        <div class="code-block">Task Created:
+ID: ${result.id}
+Title: ${result.title}
+Priority: ${result.priority}</div>
+                        <button onclick="getTasks()">Refresh Tasks List</button>
+                    `);
+                    
+                    // Auto-refresh after 2 seconds
+                    setTimeout(() => getTasks(), 2000);
+                } else {
+                    showStatus('❌ Failed to create task: ' + response.status, 'error');
+                    showResult(`<div class="code-block">${JSON.stringify(result, null, 2)}</div>`);
+                }
+            } catch (error) {
+                showStatus('❌ Request failed: ' + error.message, 'error');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        async function addTaskViaChat() {
+            const token = document.getElementById('token').value.trim();
+            
+            if (!token) {
+                showStatus('❌ Please enter your Clerk token', 'error');
+                return;
+            }
+
+            showLoading(true);
+            try {
+                const chatData = {
+                    message: 'add a task to buy groceries tomorrow',
+                    conversation_id: null
+                };
+
+                const response = await fetch(`${API_BASE}/api/chat`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(chatData)
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showStatus('✅ Chatbot responded!', 'success');
+                    showResult(`
+                        <p><strong>AI Response:</strong></p>
+                        <div class="code-block">${result.response || result.message}</div>
+                        <button onclick="getTasks()">Check Tasks List</button>
+                    `);
+                    
+                    // Auto-refresh after 3 seconds (chatbot might take longer)
+                    setTimeout(() => getTasks(), 3000);
+                } else {
+                    showStatus('❌ Chatbot error: ' + response.status, 'error');
+                    showResult(`<div class="code-block">${JSON.stringify(result, null, 2)}</div>`);
+                }
+            } catch (error) {
+                showStatus('❌ Request failed: ' + error.message, 'error');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // Auto-check backend on load
+        window.onload = () => {
+            checkBackend();
+        };
+    </script>
+</body>
+</html>
